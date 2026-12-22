@@ -6,14 +6,11 @@ This tutorial aims to illustrate the process of **setting up a simulation system
 
 ## Settings
  
-### Auxiliar libraries used
+### Auxiliary libraries used
 
  - [requests](https://pypi.org/project/requests/): Requests allows you to send *organic, grass-fed* HTTP/1.1 requests, without the need for manual labor. 
- - [nb_conda_kernels](https://github.com/Anaconda-Platform/nb_conda_kernels): Enables a Jupyter Notebook or JupyterLab application in one conda environment to access kernels for Python, R, and other languages found in other environments.
- - [nglview](http://nglviewer.org/#nglview): Jupyter/IPython widget to interactively view molecular structures and trajectories in notebooks.
- - [ipywidgets](https://github.com/jupyter-widgets/ipywidgets): Interactive HTML widgets for Jupyter notebooks and the IPython kernel.
+ - [molviewspec](https://molstar.org/mol-view-spec/): Python toolkit to describe molecular scenes and display them with the [Mol*](https://molstar.org/) viewer in notebooks.
  - [plotly](https://plot.ly/python/offline/): Python interactive graphing library integrated in Jupyter notebooks.
- - [simpletraj](https://github.com/arose/simpletraj): Lightweight coordinate-only trajectory reader based on code from GROMACS, MDAnalysis and VMD.
 
 ### Conda Installation and Launch
 
@@ -22,8 +19,6 @@ This tutorial aims to illustrate the process of **setting up a simulation system
  cd biobb_wf_md_setup_api
  conda env create -f conda_env/environment.yml
  conda activate biobb_MDsetupAPI_tutorial
- jupyter-nbextension enable --py --user widgetsnbextension
- jupyter-nbextension enable --py --user nglview
  jupyter-notebook biobb_wf_md_setup_api/notebooks/biobb_MDsetupAPI_tutorial.ipynb
   ``` 
 
@@ -51,18 +46,40 @@ This tutorial aims to illustrate the process of **setting up a simulation system
 ***
 
 
+## Initializing colab
+The cell below is used only in case this notebook is executed via **Google Colab**. This process can take a **few minutes** since **miniforge** is **downloaded** and **installed** first, and then the **conda environment** must be created.
+
+
+```python
+# Only executed when using google colab
+import sys
+import os
+if 'google.colab' in sys.modules:
+  !git clone https://github.com/bioexcel/biobb_wf_md_setup_api.git
+  !wget https://github.com/conda-forge/miniforge/releases/download/26.1.0-0/Miniforge3-26.1.0-0-Linux-x86_64.sh
+  !bash Miniforge3-26.1.0-0-Linux-x86_64.sh -b -p /usr/local/miniforge
+  pyver = "%d.%d" % sys.version_info[:2]  # Colab's Python, read when the cell runs
+  !/usr/local/miniforge/condabin/mamba create -f biobb_wf_md_setup_api/conda_env/environment.yml python={pyver} -y
+  %env PATH=/usr/local/bin:/opt/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/tools/node/bin:/tools/google-cloud-sdk/bin:/usr/local/miniforge/envs/biobb_MDsetupAPI_tutorial/bin
+  _ = (sys.path.append(f"/usr/local/miniforge/envs/biobb_MDsetupAPI_tutorial/lib/python{pyver}/site-packages/"))
+  from google.colab import output
+  output.enable_custom_widget_manager()
+  os.chdir('/content/biobb_wf_md_setup_api/biobb_wf_md_setup_api/notebooks')
+  sys.path.insert(0, os.getcwd())  # for the utils library of the next cell
+```
+
 <a id="input"></a>
 ## Input parameters
 **Input parameters** needed:
  - **pdbCode**: PDB code of the protein structure (e.g. 1AKI)
  - **apiURL**: Base URL for the Biobb REST API ([https://mmb.irbbarcelona.org/biobb-api/rest/v1/](https://mmb.irbbarcelona.org/biobb-api/rest/v1/))
  
-Additionally, the **utils** library is loaded. This library contains global functions that are used for sending and retrieving data to / from the REST API. [Click here](https://mmb.irbbarcelona.org/biobb-api/tutorial) for more information about how the BioBB REST API works and which is the purpose for each of these functions.
+Additionally, the **utils** library is loaded. This library contains global functions that are used for sending and retrieving data to / from the REST API. [Click here](https://mmb.irbbarcelona.org/biobb-api/tutorials/restapi) for more information about how the BioBB REST API works and which is the purpose for each of these functions.
 
 
 ```python
-import nglview
-import ipywidgets
+from pathlib import Path
+import molviewspec as mvs
 from utils import *
 
 pdbCode = "1AKI"
@@ -110,15 +127,19 @@ retrieve_data(out_files, apiURL)
 
 <a id="vis3D"></a>
 ### Visualizing 3D structure
-Visualizing the downloaded/given **PDB structure** using **NGL**:    
+Visualizing the downloaded/given **PDB structure** using **Mol\***:    
 
 
 ```python
 # Show protein
-view = nglview.show_structure_file(downloaded_pdb)
-view.add_representation(repr_type='ball+stick', selection='all')
-view._remote_call('setSize', target='Widget', args=['','600px'])
-view
+builder = mvs.create_builder()
+structure = builder.download(url=downloaded_pdb).parse(format='pdb').model_structure()
+structure.component(selector='all').representation(type='ball_and_stick').color(custom={
+    'molstar_color_theme_name': 'element-symbol',
+    # Grey carbons (Mol* colours them by chain by default)
+    'molstar_color_theme_params': {'carbonColor': {'name': 'element-symbol', 'params': {}}}
+})
+builder.molstar_notebook(data={downloaded_pdb: Path(downloaded_pdb).read_bytes()}, width='100%', height=600)
 ```
 
 <img src='_static/ngl1.png'></img>
@@ -161,16 +182,19 @@ retrieve_data(out_files, apiURL)
 ```
 
 ### Visualizing 3D structure
-Visualizing the fixed **PDB structure** using **NGL**. In this particular example, the checking step didn't find any issue to be solved, so there is no difference between the original structure and the fixed one.   
+Visualizing the fixed **PDB structure** using **Mol\***. In this particular example, the checking step didn't find any issue to be solved, so there is no difference between the original structure and the fixed one.   
 
 
 ```python
 # Show protein
-view = nglview.show_structure_file(fixed_pdb)
-view.add_representation(repr_type='ball+stick', selection='all')
-view._remote_call('setSize', target='Widget', args=['','600px'])
-view.camera='orthographic'
-view
+builder = mvs.create_builder()
+structure = builder.download(url=fixed_pdb).parse(format='pdb').model_structure()
+structure.component(selector='all').representation(type='ball_and_stick').color(custom={
+    'molstar_color_theme_name': 'element-symbol',
+    # Grey carbons (Mol* colours them by chain by default)
+    'molstar_color_theme_params': {'carbonColor': {'name': 'element-symbol', 'params': {}}}
+})
+builder.molstar_notebook(data={fixed_pdb: Path(fixed_pdb).read_bytes()}, width='100%', height=600)
 ```
 
 <img src='_static/ngl2.png'></img>
@@ -189,7 +213,7 @@ Generating two output files:
     - *GROMACS position restraint file/s* (itp file/s)
 ***
 **BioBB REST API** end points used:
- - [Pdb2gmx](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_md/pdb2gmx) from **biobb_md.gromacs.pdb2gmx**
+ - [Pdb2gmx](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_gromacs/pdb2gmx) from **biobb_gromacs.gromacs.pdb2gmx**
 ***
 
 
@@ -201,7 +225,7 @@ output_pdb2gmx_gro = pdbCode + '_pdb2gmx.gro'
 output_pdb2gmx_top_zip = pdbCode + '_pdb2gmx_top.zip'
 
 # Launch bb on REST API
-token = launch_job(url = apiURL + 'launch/biobb_md/pdb2gmx', 
+token = launch_job(url = apiURL + 'launch/biobb_gromacs/pdb2gmx', 
                    input_pdb_path = fixed_pdb,
                    output_gro_path = output_pdb2gmx_gro,
                    output_top_zip_path = output_pdb2gmx_top_zip)
@@ -220,16 +244,19 @@ retrieve_data(out_files, apiURL)
 ```
 
 ### Visualizing 3D structure
-Visualizing the generated **GRO structure** using **NGL**. Note that **hydrogen atoms** were added to the structure by the **pdb2gmx GROMACS tool** when generating the **topology**.    
+Visualizing the generated **GRO structure** using **Mol\***. Note that **hydrogen atoms** were added to the structure by the **pdb2gmx GROMACS tool** when generating the **topology**.    
 
 
 ```python
 # Show protein
-view = nglview.show_structure_file(output_pdb2gmx_gro)
-view.add_representation(repr_type='ball+stick', selection='all')
-view._remote_call('setSize', target='Widget', args=['','600px'])
-view.camera='orthographic'
-view
+builder = mvs.create_builder()
+structure = builder.download(url=output_pdb2gmx_gro).parse(format='gro').model_structure()
+structure.component(selector='all').representation(type='ball_and_stick').color(custom={
+    'molstar_color_theme_name': 'element-symbol',
+    # Grey carbons (Mol* colours them by chain by default)
+    'molstar_color_theme_params': {'carbonColor': {'name': 'element-symbol', 'params': {}}}
+})
+builder.molstar_notebook(data={output_pdb2gmx_gro: Path(output_pdb2gmx_gro).read_bytes()}, width='100%', height=600)
 ```
 
 <img src='_static/ngl3.png'></img>
@@ -242,7 +269,7 @@ A **cubic box** is used to define the unit cell, with a **distance from the prot
 
 ***
 **BioBB REST API** end points used:
- - [Editconf](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_md/editconf) from **biobb_md.gromacs.editconf**
+ - [Editconf](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_gromacs/editconf) from **biobb_gromacs.gromacs.editconf**
 ***
 
 
@@ -257,7 +284,7 @@ prop = {
 }
 
 # Launch bb on REST API
-token = launch_job(url = apiURL + 'launch/biobb_md/editconf', 
+token = launch_job(url = apiURL + 'launch/biobb_gromacs/editconf', 
                    config = prop,
                    input_gro_path = output_pdb2gmx_gro,
                    output_gro_path = output_editconf_gro)
@@ -283,7 +310,7 @@ The solvent type used is the default **Simple Point Charge water (SPC)**, a gene
 
 ***
 **BioBB REST API** end points used:
- - [Solvate](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_md/solvate) from **biobb_md.gromacs.solvate**
+ - [Solvate](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_gromacs/solvate) from **biobb_gromacs.gromacs.solvate**
 ***
 
 
@@ -295,7 +322,7 @@ output_solvate_gro = pdbCode + '_solvate.gro'
 output_solvate_top_zip = pdbCode + '_solvate_top.zip'
 
 # Launch bb on REST API
-token = launch_job(url = apiURL + 'launch/biobb_md/solvate', 
+token = launch_job(url = apiURL + 'launch/biobb_gromacs/solvate', 
                    input_solute_gro_path = output_editconf_gro,
                    input_top_zip_path = output_pdb2gmx_top_zip,
                    output_gro_path = output_solvate_gro,
@@ -315,18 +342,16 @@ retrieve_data(out_files, apiURL)
 ```
 
 ### Visualizing 3D structure
-Visualizing the **protein system** with the newly added **solvent box** using **NGL**.<br> Note the **cubic box** filled with **water molecules** surrounding the **protein structure**, which is **centered** right in the middle of the cube.
+Visualizing the **protein system** with the newly added **solvent box** using **Mol\***.<br> Note the **cubic box** filled with **water molecules** surrounding the **protein structure**, which is **centered** right in the middle of the cube.
 
 
 ```python
 # Show protein
-view = nglview.show_structure_file(output_solvate_gro)
-view.clear_representations()
-view.add_representation(repr_type='cartoon', selection='solute', color='green')
-view.add_representation(repr_type='ball+stick', selection='SOL')
-view._remote_call('setSize', target='Widget', args=['','600px'])
-view.camera='orthographic'
-view
+builder = mvs.create_builder()
+structure = builder.download(url=output_solvate_gro).parse(format='gro').model_structure()
+structure.component(selector='protein').representation(type='cartoon').color(color='green')
+structure.component(selector=mvs.ComponentExpression(label_comp_id='SOL')).representation(type='ball_and_stick').color(custom={'molstar_color_theme_name': 'element-symbol'})
+builder.molstar_notebook(data={output_solvate_gro: Path(output_solvate_gro).read_bytes()}, width='100%', height=600)
 ```
 
 <img src='_static/ngl4.png'></img>
@@ -340,8 +365,8 @@ Add ions to neutralize the **protein structure** charge
 
 ***
 **BioBB REST API** end points used:
- - [Grompp](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_md/grompp) from **biobb_md.gromacs.grompp**
- - [Genion](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_md/genion) from **biobb_md.gromacs.genion**
+ - [Grompp](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_gromacs/grompp) from **biobb_gromacs.gromacs.grompp**
+ - [Genion](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_gromacs/genion) from **biobb_gromacs.gromacs.genion**
 ***
 
 <a id="ionsStep1"></a>
@@ -359,7 +384,7 @@ prop = {
 }
 
 # Launch bb on REST API
-token = launch_job(url = apiURL + 'launch/biobb_md/grompp', 
+token = launch_job(url = apiURL + 'launch/biobb_gromacs/grompp', 
                    config = prop,
                    input_gro_path = output_solvate_gro,
                    input_top_zip_path = output_solvate_top_zip,
@@ -394,7 +419,7 @@ prop={
 }
 
 # Launch bb on REST API
-token = launch_job(url = apiURL + 'launch/biobb_md/genion',
+token = launch_job(url = apiURL + 'launch/biobb_gromacs/genion',
                    config = prop,
                    input_tpr_path = output_gppion_tpr,
                    input_top_zip_path = output_solvate_top_zip,
@@ -415,19 +440,17 @@ retrieve_data(out_files, apiURL)
 ```
 
 ### Visualizing 3D structure
-Visualizing the **neutralized protein system** with the newly added **ions** using **NGL**
+Visualizing the **neutralized protein system** with the newly added **ions** using **Mol\***
 
 
 ```python
 # Show protein
-view = nglview.show_structure_file(output_genion_gro)
-view.clear_representations()
-view.add_representation(repr_type='cartoon', selection='solute', color='sstruc')
-view.add_representation(repr_type='ball+stick', selection='NA')
-view.add_representation(repr_type='ball+stick', selection='CL')
-view._remote_call('setSize', target='Widget', args=['','600px'])
-view.camera='orthographic'
-view
+builder = mvs.create_builder()
+structure = builder.download(url=output_genion_gro).parse(format='gro').model_structure()
+structure.component(selector='protein').representation(type='cartoon').color(custom={'molstar_color_theme_name': 'secondary-structure'})
+ions = [mvs.ComponentExpression(label_comp_id='NA'), mvs.ComponentExpression(label_comp_id='CL')]
+structure.component(selector=ions).representation(type='spacefill').color(custom={'molstar_color_theme_name': 'element-symbol'})
+builder.molstar_notebook(data={output_genion_gro: Path(output_genion_gro).read_bytes()}, width='100%', height=600)
 ```
 
 <img src='_static/ngl5.png'></img>
@@ -442,8 +465,8 @@ Energetically minimize the **protein system** till reaching a desired potential 
 
 ***
 **BioBB REST API** end points used:
- - [Grompp](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_md/grompp) from **biobb_md.gromacs.grompp**
- - [Mdrun](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_md/mdrun) from **biobb_md.gromacs.mdrun**
+ - [Grompp](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_gromacs/grompp) from **biobb_gromacs.gromacs.grompp**
+ - [Mdrun](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_gromacs/mdrun) from **biobb_gromacs.gromacs.mdrun**
  - [GMXEnergy](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_analysis/gmx_energy) from **biobb_analysis.gromacs.gmx_energy**
 ***
 
@@ -473,7 +496,7 @@ prop = {
 }
 
 # Launch bb on REST API
-token = launch_job(url = apiURL + 'launch/biobb_md/grompp', 
+token = launch_job(url = apiURL + 'launch/biobb_gromacs/grompp', 
                    config = prop,
                    input_gro_path = output_genion_gro,
                    input_top_zip_path = output_genion_top_zip,
@@ -507,7 +530,7 @@ output_min_edr = pdbCode + '_min.edr'
 output_min_log = pdbCode + '_min.log'
 
 # Launch bb on REST API
-token = launch_job(url = apiURL + 'launch/biobb_md/mdrun', 
+token = launch_job(url = apiURL + 'launch/biobb_gromacs/mdrun', 
                    input_tpr_path = output_gppmin_tpr,
                    output_trr_path = output_min_trr,
                    output_gro_path = output_min_gro,
@@ -603,8 +626,8 @@ Equilibrate the **protein system** in **NVT ensemble** (constant Number of parti
 
 ***
 **BioBB REST API** end points used:
- - [Grompp](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_md/grompp) from **biobb_md.gromacs.grompp**
- - [Mdrun](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_md/mdrun) from **biobb_md.gromacs.mdrun**
+ - [Grompp](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_gromacs/grompp) from **biobb_gromacs.gromacs.grompp**
+ - [Mdrun](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_gromacs/mdrun) from **biobb_gromacs.gromacs.mdrun**
  - [GMXEnergy](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_analysis/gmx_energy) from **biobb_analysis.gromacs.gmx_energy**
 ***
 
@@ -642,7 +665,7 @@ prop = {
 }
 
 # Launch bb on REST API
-token = launch_job(url = apiURL + 'launch/biobb_md/grompp',
+token = launch_job(url = apiURL + 'launch/biobb_gromacs/grompp',
                    config = prop,
                    input_gro_path = output_min_gro,
                    input_top_zip_path = output_genion_top_zip,
@@ -678,7 +701,7 @@ output_nvt_log = pdbCode + '_nvt.log'
 output_nvt_cpt = pdbCode + '_nvt.cpt'
 
 # Launch bb on REST API
-token = launch_job(url = apiURL + 'launch/biobb_md/mdrun',
+token = launch_job(url = apiURL + 'launch/biobb_gromacs/mdrun',
                    input_tpr_path = output_gppnvt_tpr,
                    output_trr_path = output_nvt_trr,
                    output_gro_path = output_nvt_gro,
@@ -772,8 +795,8 @@ Equilibrate the **protein system** in **NPT** ensemble (constant Number of parti
 - [Step 3](#eqNPTStep3): Checking **NPT Equilibration** results. Plotting **system pressure and density** by time during the **NPT equilibration** process.
 ***
 **BioBB REST API** end points used:
- - [Grompp](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_md/grompp) from **biobb_md.gromacs.grompp**
- - [Mdrun](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_md/mdrun) from **biobb_md.gromacs.mdrun**
+ - [Grompp](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_gromacs/grompp) from **biobb_gromacs.gromacs.grompp**
+ - [Mdrun](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_gromacs/mdrun) from **biobb_gromacs.gromacs.mdrun**
  - [GMXEnergy](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_analysis/gmx_energy) from **biobb_analysis.gromacs.gmx_energy**
 ***
 
@@ -809,11 +832,11 @@ prop = {
         'nsteps':'5000',
         #'tc_grps': "DNA Water_and_ions" # NOTE: uncomment this line if working with DNA
     },
-    'simulation_type':'npt'
+     'simulation_type':'npt'
 }
 
 # Launch bb on REST API
-token = launch_job(url = apiURL + 'launch/biobb_md/grompp', 
+token = launch_job(url = apiURL + 'launch/biobb_gromacs/grompp', 
                    config = prop,
                    input_gro_path = output_nvt_gro,
                    input_top_zip_path = output_genion_top_zip,
@@ -847,7 +870,7 @@ output_npt_log = pdbCode + '_npt.log'
 output_npt_cpt = pdbCode + '_npt.cpt'
 
 # Launch bb on REST API
-token = launch_job(url = apiURL + 'launch/biobb_md/mdrun',
+token = launch_job(url = apiURL + 'launch/biobb_gromacs/mdrun',
                    input_tpr_path = output_gppnpt_tpr,
                    output_trr_path = output_npt_trr,
                    output_gro_path = output_npt_gro,
@@ -954,8 +977,8 @@ Upon completion of the **two equilibration phases (NVT and NPT)**, the system is
 - [Step 3](#mdStep3): Checking results for the final step of the setup process, the **free MD run**. Plotting **Root Mean Square deviation (RMSd)** and **Radius of Gyration (Rgyr)** by time during the **free MD run** step. 
 ***
 **BioBB REST API** end points used:
- - [Grompp](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_md/grompp) from **biobb_md.gromacs.grompp**
- - [Mdrun](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_md/mdrun) from **biobb_md.gromacs.mdrun**
+ - [Grompp](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_gromacs/grompp) from **biobb_gromacs.gromacs.grompp**
+ - [Mdrun](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_gromacs/mdrun) from **biobb_gromacs.gromacs.mdrun**
  - [GMXRms](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_analysis/gmx_rms) from **biobb_analysis.gromacs.gmx_rms**
  - [GMXRgyr](https://mmb.irbbarcelona.org/biobb-api/rest/v1/launch/biobb_analysis/gmx_rgyr) from **biobb_analysis.gromacs.gmx_rgyr**
 ***
@@ -988,7 +1011,7 @@ prop = {
 }
 
 # Launch bb on REST API
-token = launch_job(url = apiURL + 'launch/biobb_md/grompp',
+token = launch_job(url = apiURL + 'launch/biobb_gromacs/grompp',
                    config = prop,
                    input_gro_path = output_npt_gro,
                    input_top_zip_path = output_genion_top_zip,
@@ -1010,6 +1033,8 @@ retrieve_data(out_files, apiURL)
 <a id="mdStep2"></a>
 ### Step 2: Running short free MD simulation
 
+*Please note that this is the longest step of the tutorial: it takes around 20 minutes on the BioBB REST API server. The cell that checks the job status waits until it has finished.*
+
 
 ```python
 # Mdrun: Running free dynamics
@@ -1022,7 +1047,7 @@ output_md_log = pdbCode + '_md.log'
 output_md_cpt = pdbCode + '_md.cpt'
 
 # Launch bb on REST API
-token = launch_job(url = apiURL + 'launch/biobb_md/mdrun',
+token = launch_job(url = apiURL + 'launch/biobb_gromacs/mdrun',
                    input_tpr_path = output_gppmd_tpr,
                    output_trr_path = output_md_trr,
                    output_gro_path = output_md_gro,
@@ -1232,7 +1257,7 @@ plotly.offline.iplot(fig)
 <a id="post"></a>
 ***
 ## Post-processing and Visualizing resulting 3D trajectory
-Post-processing and Visualizing the **protein system** MD setup **resulting trajectory** using **NGL**
+Post-processing and Visualizing the **protein system** MD setup **resulting trajectory** using **Mol\***
 - [Step 1](#ppStep1): *Imaging* the resulting trajectory, **stripping out water molecules and ions** and **correcting periodicity issues**.
 - [Step 2](#ppStep2): Generating a *dry* structure, **removing water molecules and ions** from the final snapshot of the MD setup pipeline.
 - [Step 3](#ppStep3): Visualizing the *imaged* trajectory using the *dry* structure as a **topology**. 
@@ -1324,8 +1349,26 @@ Using the **imaged trajectory** (output of the [Post-processing step 1](#ppStep1
 
 ```python
 # Show trajectory
-view = nglview.show_simpletraj(nglview.SimpletrajTrajectory(output_imaged_traj, output_dry_gro), gui=True)
-view
+# Number of frames of the trajectory (the Radius of Gyration file has one line per frame)
+with open(output_rgyr, 'r') as rgyr_file:
+    n_frames = sum(1 for line in rgyr_file if not line.startswith(("#","@")))
+
+builder = mvs.create_builder()
+# Imaged trajectory coordinates
+builder.download(url=output_imaged_traj).parse(format='trr').coordinates(ref='trajectory')
+# Dry structure used as topology
+structure = builder.download(url=output_dry_gro).parse(format='gro').model_structure(coordinates_ref='trajectory', ref='structure')
+structure.component(selector='protein').representation(type='cartoon').color(custom={'molstar_color_theme_name': 'secondary-structure'})
+# Play the trajectory in a loop (100 ms per frame)
+builder.animation(autoplay=True, loop=True).interpolate(
+    kind='scalar', target_ref='structure', property='model_index',
+    start=0, end=n_frames - 1, discrete=True, duration_ms=n_frames * 100
+)
+data = {
+    output_dry_gro: Path(output_dry_gro).read_bytes(),
+    output_imaged_traj: Path(output_imaged_traj).read_bytes()
+}
+builder.molstar_notebook(data=data, width='100%', height=600)
 ```
 
 <img src='_static/trajectory.gif'></img>
@@ -1334,17 +1377,18 @@ view
 ## Output files
 
 Important **Output files** generated:
- - 1AKI_md.gro: **Final structure** (snapshot) of the MD setup protocol.
- - 1AKI_md.trr: **Final trajectory** of the MD setup protocol.
- - 1AKI_md.cpt: **Final checkpoint file**, with information about the state of the simulation. It can be used to **restart** or **continue** a MD simulation.
- - 1AKI_gppmd.tpr: **Final tpr file**, GROMACS portable binary run input file. This file contains the starting structure of the **MD setup free MD simulation step**, together with the molecular topology and all the simulation parameters. It can be used to **extend** the simulation.
- - 1AKI_genion_top.zip: **Final topology** of the MD system. It is a compressed zip file including a **topology file** (.top) and a set of auxiliar **include topology** files (.itp).
+ - **output_md_gro** (1AKI_md.gro): **Final structure** (snapshot) of the MD setup protocol.
+ - **output_md_trr** (1AKI_md.trr): **Final trajectory** of the MD setup protocol.
+ - **output_md_cpt** (1AKI_md.cpt): **Final checkpoint file**, with information about the state of the simulation. It can be used to **restart** or **continue** a MD simulation.
+ - **output_gppmd_tpr** (1AKI_gppmd.tpr): **Final tpr file**, GROMACS portable binary run input file. This file contains the starting structure of the **MD setup free MD simulation step**, together with the molecular topology and all the simulation parameters. It can be used to **extend** the simulation.
+ - **output_genion_top_zip** (1AKI_genion_top.zip): **Final topology** of the MD system. It is a compressed zip file including a **topology file** (.top) and a set of auxiliar **include topology** files (.itp).
 
 **Analysis** (MD setup check) output files generated:
- - 1AKI_rms_first.xvg: **Root Mean Square deviation (RMSd)** against **minimized and equilibrated structure** of the final **free MD run step**.
- - 1AKI_rms_exp.xvg: **Root Mean Square deviation (RMSd)** against **experimental structure** of the final **free MD run step**.
- - 1AKI_rgyr.xvg: **Radius of Gyration** of the final **free MD run step** of the **setup pipeline**.
+ - **output_rms_first** (1AKI_rms_first.xvg): **Root Mean Square deviation (RMSd)** against **minimized and equilibrated structure** of the final **free MD run step**.
+ - **output_rms_exp** (1AKI_rms_exp.xvg): **Root Mean Square deviation (RMSd)** against **experimental structure** of the final **free MD run step**.
+ - **output_rgyr** (1AKI_rgyr.xvg): **Radius of Gyration** of the final **free MD run step** of the **setup pipeline**.
  
+
 ***
 <a id="questions"></a>
 
@@ -1357,3 +1401,4 @@ Questions, issues, suggestions and comments are really welcome!
 
 * BioExcel forum:
     * [https://ask.bioexcel.eu/c/BioExcel-Building-Blocks-library](https://ask.bioexcel.eu/c/BioExcel-Building-Blocks-library)
+

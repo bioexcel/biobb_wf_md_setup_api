@@ -38,6 +38,8 @@ def get_file(url, filename):
     file.close()
     
 def encode_config(data):
+    # The BioBBs read the settings inside "properties"
+    if 'properties' not in data: data = {'properties': data}
     jsonData = json.dumps(data)
     binaryData = jsonData.encode()
     return BytesIO(binaryData)

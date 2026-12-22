@@ -2,12 +2,8 @@ name: biobb_MDsetupAPI_tutorial
 channels:
   - conda-forge
   - bioconda
+  - nodefaults
 dependencies:
-  - python ==3.7.3
-  - jupyter_client==7.3.2
-  - tornado==6.1
-  - jupyter_contrib_nbextensions
+  - requests
   - plotly
-  - nglview
-  - simpletraj
-  - conda
+  - molviewspec>=1.8
