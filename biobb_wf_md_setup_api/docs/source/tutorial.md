@@ -585,7 +585,6 @@ retrieve_data(out_files, apiURL)
 
 
 ```python
-import plotly
 import plotly.graph_objs as go
 
 #Read data from file and filter energy values higher than 1000 Kj/mol^-1
@@ -600,17 +599,16 @@ with open(output_min_ene_xvg,'r') as energy_file:
         ])
     )
 
-plotly.offline.init_notebook_mode(connected=True)
+fig = go.Figure(
+    data=[go.Scatter(x=x, y=y)],
+    layout=go.Layout(title="Energy Minimization",
+                     xaxis=dict(title = "Energy Minimization Step"),
+                     yaxis=dict(title = "Potential Energy KJ/mol-1")
+                    )
+)
 
-fig = {
-    "data": [go.Scatter(x=x, y=y)],
-    "layout": go.Layout(title="Energy Minimization",
-                        xaxis=dict(title = "Energy Minimization Step"),
-                        yaxis=dict(title = "Potential Energy KJ/mol-1")
-                       )
-}
-
-plotly.offline.iplot(fig)
+# Show the figure
+fig.show()
 ```
 
 <img src='_static/plot1.png'></img>
@@ -757,7 +755,6 @@ retrieve_data(out_files, apiURL)
 
 
 ```python
-import plotly
 import plotly.graph_objs as go
 
 # Read temperature data from file 
@@ -771,17 +768,16 @@ with open(output_nvt_temp_xvg,'r') as temperature_file:
         ])
     )
 
-plotly.offline.init_notebook_mode(connected=True)
+fig = go.Figure(
+    data=[go.Scatter(x=x, y=y)],
+    layout=go.Layout(title="Temperature during NVT Equilibration",
+                     xaxis=dict(title = "Time (ps)"),
+                     yaxis=dict(title = "Temperature (K)")
+                    )
+)
 
-fig = {
-    "data": [go.Scatter(x=x, y=y)],
-    "layout": go.Layout(title="Temperature during NVT Equilibration",
-                        xaxis=dict(title = "Time (ps)"),
-                        yaxis=dict(title = "Temperature (K)")
-                       )
-}
-
-plotly.offline.iplot(fig)
+# Show the figure
+fig.show()
 ```
 
 <img src='_static/plot2.png'></img>
@@ -926,7 +922,6 @@ retrieve_data(out_files, apiURL)
 
 
 ```python
-import plotly
 from plotly import subplots
 import plotly.graph_objs as go
 
@@ -940,8 +935,6 @@ with open(output_npt_pd_xvg,'r') as pd_file:
             if not line.startswith(("#","@")) 
         ])
     )
-
-plotly.offline.init_notebook_mode(connected=True)
 
 trace1 = go.Scatter(
     x=x,y=y
@@ -963,7 +956,8 @@ fig['layout']['yaxis2'].update(title='Density (Kg*m^-3)')
 fig['layout'].update(title='Pressure and Density during NPT Equilibration')
 fig['layout'].update(showlegend=False)
 
-plotly.offline.iplot(fig)
+# Show the figure
+fig.show()
 ```
 
 <img src='_static/plot3.png'></img>
@@ -1138,7 +1132,6 @@ retrieve_data(out_files, apiURL)
 
 
 ```python
-import plotly
 import plotly.graph_objs as go
 
 # Read RMS vs first snapshot data from file 
@@ -1177,17 +1170,16 @@ trace2 = go.Scatter(
 
 data = [trace1, trace2]
 
-plotly.offline.init_notebook_mode(connected=True)
+fig = go.Figure(
+    data=data,
+    layout=go.Layout(title="RMSd during free MD Simulation",
+                     xaxis=dict(title = "Time (ps)"),
+                     yaxis=dict(title = "RMSd (nm)")
+                    )
+)
 
-fig = {
-    "data": data,
-    "layout": go.Layout(title="RMSd during free MD Simulation",
-                        xaxis=dict(title = "Time (ps)"),
-                        yaxis=dict(title = "RMSd (nm)")
-                       )
-}
-
-plotly.offline.iplot(fig)
+# Show the figure
+fig.show()
 
 ```
 
@@ -1225,7 +1217,6 @@ retrieve_data(out_files, apiURL)
 
 
 ```python
-import plotly
 import plotly.graph_objs as go
 
 # Read Rgyr data from file 
@@ -1239,17 +1230,16 @@ with open(output_rgyr,'r') as rgyr_file:
         ])
     )
 
-plotly.offline.init_notebook_mode(connected=True)
+fig = go.Figure(
+    data=[go.Scatter(x=x, y=y)],
+    layout=go.Layout(title="Radius of Gyration",
+                     xaxis=dict(title = "Time (ps)"),
+                     yaxis=dict(title = "Rgyr (nm)")
+                    )
+)
 
-fig = {
-    "data": [go.Scatter(x=x, y=y)],
-    "layout": go.Layout(title="Radius of Gyration",
-                        xaxis=dict(title = "Time (ps)"),
-                        yaxis=dict(title = "Rgyr (nm)")
-                       )
-}
-
-plotly.offline.iplot(fig)
+# Show the figure
+fig.show()
 ```
 
 <img src='_static/plot5.png'></img>
